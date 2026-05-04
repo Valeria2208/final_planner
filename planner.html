@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Planner</title>
+<link rel="stylesheet" href="style планер.css">
+</head>
+<body>
+
+<header>
+<div class="logo">Smart student planner</div>
+
+<nav>
+<a href="planner.html">My Tasks</a>
+<a href="schedule.html">Lesson schedule</a>
+<a href="analytics.html">Analytics</a>
+</nav>
+
+<div class="right">
+
+<a href="private.html">
+  <img id="avatarSmall" src="https://via.placeholder.com/40">
+</a>
+
+</div>
+</header>
+
+<div class="container">
+
+
+<div class="main">
+
+<h1>Hi, <span id="username">Student</span></h1>
+
+<h2>Your deadlines:</h2>
+
+<div id="deadlineList"></div>
+
+<div class="achievements">
+<h3>My achievements</h3>
+
+<p>Tasks completed 
+<span id="doneTasks">0</span> / 
+<span id="totalTasks">4</span>
+</p>
+<div class="bar">
+<div class="fill" id="progressBar"></div>
+</div>
+  <img src="ChatGPT Image 17 марта 2026 г., 00_39_25 3.png" alt="">
+</div>
+
+</div>
+
+<div class="side">
+
+<div class="card">
+<h2>Timer</h2>
+
+<input type="number" id="timerInput" placeholder="Enter minutes" min="1">
+
+<div id="timer">00:00</div>
+
+<button id="startBtn">Start</button>
+<button id="pauseBtn">Pause</button>
+<button id="resetBtn">Reset</button>
+
+</div>
+
+<div class="card">
+  <h3>Next Exam</h3>
+  <div id="examList"></div>
+</div>
+
+</div>
+
+</div>
+<script>
+// ===== ГЛОБАЛЬНЫЙ ТАЙМЕР =====
+let timerInterval = null;
+
+// ===== ЗАГРУЗКА =====
+document.addEventListener("DOMContentLoaded", () => {
+  loadUser();
+  showTasks();
+  showExams();
+  startTimers();
+});
+
+// ===== ПРОФИЛЬ =====
+function loadUser() {
+  const name = localStorage.getItem("studentName");
+  const photo = localStorage.getItem("studentPhoto");
+
+  const username = document.getElementById("username");
+  const avatar = document.getElementById("avatarSmall");
+
+  if (username) username.textContent = name || "Student";
+
+  if (avatar) {
+    avatar.src = photo || "https://i.imgur.com/1X6KQ9Z.png";
+  }
+}
+
+// ===== STORAGE =====
+function getTasks() {
+  try {
+    return JSON.parse(localStorage.getItem("tasks")) || [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTasks(tasks) {
+  localStorage.setItem("tasks", JSON.stringify(tasks));
+}
+
+// ===== ЦВЕТ =====
+function getColor(type) {
+  const colors = {
+    study: "#2F80ED",
+    exam: "#EB5757",
+    project: "#27AE60",
+    personal: "#F2C94C"
+  };
+  return colors[type] || "#999";
+}
+
+// ===== ПАРСИНГ ДАТЫ =====
+function parseLocalDate(deadline) {
+  if (!deadline || typeof deadline !== "string") return null;
+
+  const parts = deadline.trim().split(" ");
+  if (parts.length !== 2) return null;
+
+  const [datePart, timePart] = parts;
+
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour, minute] = timePart.split(":").map(Number);
+
+  if ([year, month, day, hour, minute].some(n => isNaN(n))) return null;
+
+  return new Date(year, month - 1, day, hour, minute, 0);
+}
+
+// ===== ТАЙМЕР (ИСПРАВЛЕН) =====
+function getTimeLeft(deadline) {
+  if (!deadline) return "";
+
+  const date = parseLocalDate(deadline);
+  if (!date) return "";
+
+  const now = new Date();
+  const diff = date - now;
+
+  if (diff <= 0) return "Просрочено";
+
+  const totalSec = Math.floor(diff / 1000);
+
+  const d = Math.floor(totalSec / 86400);
+  const h = Math.floor((totalSec % 86400) / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+
+  return `${d}д ${h}ч ${m}м ${s}с`;
+}
+
+// ===== ПОКАЗ ЗАДАЧ =====
+function showTasks() {
+  const container = document.getElementById("deadlineList");
+  if (!container) return;
+
+  const tasks = getTasks();
+  container.innerHTML = "";
+
+  tasks.forEach((task, index) => {
+    const div = document.createElement("div");
+
+    div.style.cssText = `
+      padding:10px;
+      margin:8px 0;
+      border-radius:8px;
+      background:${getColor(task.type)};
+      color:white;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+    `;
+
+    div.innerHTML = `
+      <span style="${task.completed ? 'text-decoration:line-through;' : ''}">
+        ${task.subject || "Без названия"}
+      </span>
+
+      <div>
+        <span class="timer" data-deadline="${task.deadline || ""}"></span>
+        <input type="checkbox" ${task.completed ? "checked" : ""}>
+      </div>
+    `;
+
+    const checkbox = div.querySelector("input");
+    checkbox.addEventListener("change", () => {
+      const updated = getTasks();
+      updated[index].completed = checkbox.checked;
+      saveTasks(updated);
+      showTasks();
+    });
+
+    container.appendChild(div);
+
+    const timer = div.querySelector(".timer");
+    const timeText = getTimeLeft(task.deadline);
+    timer.textContent = timeText || "";
+  });
+
+  updateStats();
+}
+
+// ===== СТАТИСТИКА =====
+function updateStats() {
+  const tasks = getTasks();
+
+  const total = tasks.length;
+  const done = tasks.filter(t => t.completed).length;
+
+  const doneEl = document.getElementById("doneTasks");
+  const totalEl = document.getElementById("totalTasks");
+  const bar = document.getElementById("progressBar");
+
+  if (doneEl) doneEl.textContent = done;
+  if (totalEl) totalEl.textContent = total;
+
+  const percent = total === 0 ? 0 : (done / total) * 100;
+  if (bar) bar.style.width = percent + "%";
+}
+
+// ===== ЭКЗАМЕНЫ =====
+function showExams() {
+  const container = document.getElementById("examList");
+  if (!container) return;
+
+  const tasks = getTasks().filter(t => t.type === "exam");
+
+  container.innerHTML = "";
+
+  if (tasks.length === 0) {
+    container.innerHTML = "<p>No Exams</p>";
+    return;
+  }
+
+  tasks.forEach(task => {
+    const div = document.createElement("div");
+
+    div.style.cssText = `
+      padding:15px;
+      margin:10px 0;
+      border-radius:10px;
+      background:#EB5757;
+      color:white;
+    `;
+
+    div.innerHTML = `
+      🎓 <b>${task.subject}</b><br>
+      ⏳ <span class="timer" data-deadline="${task.deadline || ""}"></span>
+    `;
+
+    container.appendChild(div);
+
+    const timer = div.querySelector(".timer");
+    const timeText = getTimeLeft(task.deadline);
+    timer.textContent = timeText || "";
+  });
+}
+
+// ===== ОБНОВЛЕНИЕ КАЖДУЮ СЕКУНДУ =====
+function startTimers() {
+  if (timerInterval) return;
+
+  timerInterval = setInterval(() => {
+    document.querySelectorAll(".timer").forEach(el => {
+      const deadline = el.dataset.deadline;
+      const timeText = getTimeLeft(deadline);
+      el.textContent = timeText || "";
+    });
+  }, 1000);
+}
+</script>
+
+<script>
+// ===== АКТИВНАЯ ССЫЛКА =====
+document.addEventListener("DOMContentLoaded", () => {
+  const links = document.querySelectorAll("nav a");
+  const current = window.location.pathname.split("/").pop();
+
+  links.forEach(link => {
+    const href = link.getAttribute("href");
+    if (href === current) {
+      link.classList.add("active");
+    }
+  });
+});
+</script>
+
+<script>
+let countdown = 0;
+let countdownInterval = null;
+
+// формат времени
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
+// старт
+document.getElementById("startBtn").addEventListener("click", () => {
+  const input = document.getElementById("timerInput").value;
+
+  if (!countdownInterval) {
+    if (countdown === 0) {
+      countdown = parseInt(input) * 60;
+      if (!countdown) return;
+    }
+
+    countdownInterval = setInterval(() => {
+      countdown--;
+
+      document.getElementById("timer").textContent = formatTime(countdown);
+
+      if (countdown <= 0) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+        playBeep();
+      }
+    }, 1000);
+  }
+});
+
+// пауза
+document.getElementById("pauseBtn").addEventListener("click", () => {
+  clearInterval(countdownInterval);
+  countdownInterval = null;
+});
+
+// сброс
+document.getElementById("resetBtn").addEventListener("click", () => {
+  clearInterval(countdownInterval);
+  countdownInterval = null;
+  countdown = 0;
+  document.getElementById("timer").textContent = "00:00";
+});
+</script>
+
+
+
+<script>
+function playBeep() {
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  function playTone(freq, start, duration, volume) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + start);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    // мягкий вход
+    gain.gain.setValueAtTime(0.001, audioCtx.currentTime + start);
+    gain.gain.exponentialRampToValueAtTime(volume, audioCtx.currentTime + start + 0.15);
+
+    // мягкий выход
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + start + duration);
+
+    osc.start(audioCtx.currentTime + start);
+    osc.stop(audioCtx.currentTime + start + duration);
+  }
+
+  // последовательность приятных нот (как уведомление)
+  playTone(550, 0.0, 1.2, 0.5);   // ding
+  playTone(750, 0.35, 1.2, 0.5);  // dong
+  playTone(650, 0.8, 1.5, 0.4);   // мягкое завершение
+}
+</script>
+
+
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registration</title>
+<link rel="stylesheet" href="style регистрация.css">
+</head>
+<body>
+
+<div class="container">
+
+  <div class="top">
+    <img src="Group 1.png" alt="">
+  </div>
+
+
+<p id="username"></p>
+
+
+  <div class="profile">
+    <label for="photoInput">
+      <div class="avatar" id="avatar"></div>
+    </label>
+    <input type="file" id="photoInput" accept="image/*">
+    <p class="change">CHANGE PHOTO</p>
+  </div>
+
+  <form id="signupForm">
+    <input type="text" id="name" placeholder="NAME" required>
+    <input type="text" id="surname" placeholder="SURNAME" required>
+<input type="password" id="password" placeholder="PASSWORD" required minlength="6" maxlength="20">
+    <select id="classCourse" required>
+      <option disabled selected>Select grade / course</option>
+      <optgroup label="School">
+        <option>1 grade</option><option>2 grade</option><option>3 grade</option>
+        <option>4 grade</option><option>5 grade</option><option>6 grade</option>
+        <option>7 grade</option><option>8 grade</option><option>9 grade</option>
+        <option>10 grade</option><option>11 grade</option>
+      </optgroup>
+      <optgroup label="University">
+        <option>1 course</option><option>2 course</option><option>3 course</option>
+        <option>4 course</option><option>5 course</option>
+      </optgroup>
+    </select>
+    <input type="number" id="age" placeholder="Age" min="6" max="100">
+    <button type="button" class="signup" id="signupBtn">SIGN UP</button>
+  </form>
+
+</div>
+
+
+<script>
+// ===== ФОТО =====
+const photoInput = document.getElementById("photoInput");
+const avatar = document.getElementById("avatar");
+
+let selectedPhoto = null;
+
+photoInput.addEventListener("change", function () {
+  const file = this.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = function (e) {
+    const image = e.target.result;
+
+    selectedPhoto = image;
+
+    avatar.style.backgroundImage = `url(${image})`;
+    avatar.style.backgroundSize = "cover";
+    avatar.style.backgroundPosition = "center";
+  };
+
+  reader.readAsDataURL(file);
+});
+
+
+// ===== SIGN UP =====
+document.getElementById("signupBtn").addEventListener("click", function () {
+
+  const name = document.getElementById("name").value.trim();
+  const surname = document.getElementById("surname").value.trim();
+  const password = document.getElementById("password").value;
+  const age = document.getElementById("age").value;
+  const classCourse = document.getElementById("classCourse").value;
+
+  // 🔴 Проверка пустых полей
+  if (!name || !surname || !classCourse || !password) {
+    alert("Fill all fields");
+    return;
+  }
+
+  // 🔴 Проверка длины пароля
+  if (password.length < 6 || password.length > 20) {
+    alert("Password must be 6–20 characters");
+    return;
+  }
+
+  // 🔴 Проверка сложности пароля
+  const hasLetter = /[a-zA-Z]/.test(password);
+  const hasNumber = /[0-9]/.test(password);
+
+  if (!hasLetter || !hasNumber) {
+    alert("Password must contain letters and numbers");
+    return;
+  }
+
+  // 🔴 Проверка возраста (необязательная, но полезная)
+  if (age && (age < 6 || age > 100)) {
+    alert("Age must be between 6 and 100");
+    return;
+  }
+
+  // определяем тип (grade / course)
+  const educationType = classCourse.includes("course") ? "course" : "grade";
+
+  const photo = selectedPhoto || "https://i.imgur.com/1X6KQ9Z.png";
+
+  // ===== СОХРАНЕНИЕ =====
+  localStorage.setItem("studentPhoto", photo);
+  localStorage.setItem("studentName", name);
+  localStorage.setItem("studentSurname", surname);
+  localStorage.setItem("studentAge", age);
+  localStorage.setItem("studentClass", classCourse);
+  localStorage.setItem("educationType", educationType);
+
+  // ⚠️ пароль лучше НЕ сохранять, но если нужно:
+  // localStorage.setItem("studentPassword", password);
+
+  // уведомление другим страницам
+  window.dispatchEvent(new Event("userUpdated"));
+
+  // переход
+  window.location.href = "planner.html";
+});
+</script>
+</body>
+</html>
+
